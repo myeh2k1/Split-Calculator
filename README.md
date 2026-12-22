@@ -59,8 +59,16 @@ Once the receipt is balanced, tap **Share receipt** to preview one compact portr
 
 Tap **Share image** to send the single image through the system share sheet on supported devices. Tap **Copy image** to copy a single PNG directly, or Download to save it. Copy text and manual Save buttons have been removed. History also has a direct share button for balanced receipts.
 
+## Scan a receipt photo (v1.4)
+Tap **Scan receipt photo** in Receipt details, then take a picture or choose a photo from your library. English OCR runs on the device using bundled Tesseract.js and a local language model; no image or receipt text is sent to an external service. Review the suggested item names, line totals, restaurant, date, subtotal and grand total. Edit or remove rows, add missing items, and choose whether to append or replace existing items. Assign imported items to people as usual. The existing validation and exact-cent reconciliation still apply.
+
+Use a clear, well-lit photo with the entire receipt visible. If an image format cannot be decoded, try a JPEG or screenshot. OCR may misread prices or quantities, and discounts, tips added after printing, and unusual receipts need manual review. Blank detected fields leave existing receipt values unchanged. The original photo is not retained. The OCR files are included in docs/ocr and cached with the app for offline use.
+
+## Update an existing GitHub Pages deployment
+Replace the full contents of **docs/** in the existing repository (including **docs/ocr/** and **docs/assets/**). Keep the same GitHub Pages URL, branch and publishing folder. There is no need to uninstall the home screen app or clear Safari website data. Export a backup first. The new service worker replaces the old asset cache, not receipt data. For a new version, close/reopen or reload after GitHub Pages finishes publishing.
+
 ## Data & privacy
-GitHub serves the app code only. Personal receipts are stored locally under this project's web address. Each phone, browser or home screen web app may have separate storage. Export and import from Settings to transfer data from a previous app or web version, move phones, or back up. Do not commit backup JSON.
+GitHub serves the app code only. Personal receipts are stored locally under this project's web address. Each phone, browser or home screen web app may have separate storage. Export and import from Settings to transfer data from a previous app or web version, move phones, or back up. Do not commit backup JSON. The storage key is independent of release versions. v1.4 attempts to migrate the original unscoped local storage key once, preserves the current scoped data, and maintains a second local recovery copy. Updates at the same URL should retain receipts, saved friends and groups. If browser website data was already erased, or you changed device/browser/origin, this cannot recover it without an exported backup.
 
 ## Develop and rebuild
 The prebuilt docs folder requires no Node installation to publish. To edit the source, install Node 22+:
@@ -75,4 +83,4 @@ Commit and push both source and updated docs output. GitHub Pages republishes fr
 The service worker caches a versioned complete build and isolates caches by project scope. For updates, reload or close and reopen after the new version has deployed.
 
 ## Validation
-Eighteen calculation, history, settlement, friend editing, image-model and clipboard tests passed; TypeScript and production build passed. Relative URLs, manifest scope, an offline HTML and script request, and per-repository cache isolation were checked with a mocked GitHub Pages scope. The image renderer was visually checked on the earlier standalone build and a long receipt was tested with single-image scaling. Actual iPhone installation/sharing and deployment to your GitHub account have not been tested.
+Twenty-four calculation, history, settlement, friend editing, image-model, clipboard, OCR parser, and storage tests passed; TypeScript and production build passed. Relative URLs, manifest scope, offline HTML, script and OCR asset requests, and per-repository cache isolation were checked with a mocked GitHub Pages scope. The image renderer was visually checked on the earlier standalone build and a long receipt was tested with single-image scaling. A generated English receipt image was also recognized using the bundled language model with Tesseract and verified against expected item prices and totals. Actual iPhone photo decoding, installation/sharing, browser OCR execution and deployment to your GitHub account have not been tested.

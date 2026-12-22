@@ -1,8 +1,8 @@
 // Generated for any GitHub Pages repository path.
 const SCOPE = self.registration.scope;
 const PREFIX = 'split-calculator:' + SCOPE + ':';
-const CACHE = PREFIX + 'a3e8bef45f54c381';
-const FILES = ["./","assets/index-C0ZQpRJo.css","assets/index-C7fzs-fQ.js","icon-192.png","icon-512.png","index.html","manifest.webmanifest"].map(f=>new URL(f,SCOPE).href);
+const CACHE = PREFIX + '377277fc56d3e40c';
+const FILES = ["./","assets/index-DOYCCNid.js","assets/index-DxQH0oa6.css","icon-192.png","icon-512.png","index.html","manifest.webmanifest","ocr/English-model-LICENSE.txt","ocr/Tesseract-core-LICENSE.txt","ocr/Tesseract-js-LICENSE.txt","ocr/eng.traineddata.gz","ocr/tesseract-core-lstm.js","ocr/tesseract-core-lstm.wasm","ocr/tesseract.min.js","ocr/tesseract.min.js.LICENSE.txt","ocr/worker.min.js","ocr/worker.min.js.LICENSE.txt"].map(f=>new URL(f,SCOPE).href);
 const HOME = new URL('index.html',SCOPE).href;
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting()));

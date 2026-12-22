@@ -33,7 +33,12 @@ assert.equal((await p).toString(),html,'offline HTML not served');
 const script=links.find(ref=>ref.endsWith('.js'));
 handlers.get('fetch')({request:{url:new URL(script,scope).href,method:'GET'},respondWith:v=>p=v});
 assert((await p).length>0);
+for(const name of ['tesseract.min.js','worker.min.js','tesseract-core-lstm.js','tesseract-core-lstm.wasm','eng.traineddata.gz']){
+ const url=new URL('ocr/'+name,scope).href;
+ handlers.get('fetch')({request:{url,method:'GET'},respondWith:v=>p=v});
+ assert.deepEqual(await p,readFileSync('docs/ocr/'+name),'Offline OCR asset missing: '+name);
+}
 let handled=false;
 handlers.get('fetch')({request:{url:'https://example.github.io/other-project/index.html',method:'GET',mode:'navigate'},respondWith:()=>handled=true});
 assert.equal(handled,false);
-console.log('Verified relative URLs, manifest scope, offline cached HTML + JS, and per-repository cache isolation.');
+console.log('Verified relative URLs, manifest scope, offline cached HTML + JS + OCR assets, and per-repository cache isolation.');
