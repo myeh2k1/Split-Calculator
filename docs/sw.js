@@ -1,8 +1,8 @@
 // Generated for any GitHub Pages repository path.
 const SCOPE = self.registration.scope;
 const PREFIX = 'split-calculator:' + SCOPE + ':';
-const CACHE = PREFIX + 'cd772be8181b9d0e';
-const FILES = ["./","assets/index-7SWriYdA.js","assets/index-BMJO9J-B.css","icon-192.png","icon-512.png","index.html","manifest.webmanifest","ocr/English-model-LICENSE.txt","ocr/OpenCV-LICENSE.txt","ocr/Tesseract-core-LICENSE.txt","ocr/Tesseract-js-LICENSE.txt","ocr/eng.traineddata.gz","ocr/opencv.js","ocr/tesseract-core-lstm.js","ocr/tesseract-core-lstm.wasm","ocr/tesseract.min.js","ocr/tesseract.min.js.LICENSE.txt","ocr/worker.min.js","ocr/worker.min.js.LICENSE.txt"].map(f=>new URL(f,SCOPE).href);
+const CACHE = PREFIX + 'f370897f9a0d6626';
+const FILES = ["./","assets/index-C31bTv5d.css","assets/index-KZNQM7v6.js","icon-192.png","icon-512.png","index.html","manifest.webmanifest","ocr/English-model-LICENSE.txt","ocr/OpenCV-LICENSE.txt","ocr/Tesseract-core-LICENSE.txt","ocr/Tesseract-js-LICENSE.txt","ocr/eng.traineddata.gz","ocr/opencv.js","ocr/tesseract-core-lstm.js","ocr/tesseract-core-lstm.wasm","ocr/tesseract.min.js","ocr/tesseract.min.js.LICENSE.txt","ocr/worker.min.js","ocr/worker.min.js.LICENSE.txt"].map(f=>new URL(f,SCOPE).href);
 const HOME = new URL('index.html',SCOPE).href;
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting()));

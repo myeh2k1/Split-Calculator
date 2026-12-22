@@ -53,7 +53,7 @@ export function saveBalanceEntry(s:Store,entry:BalanceEntry):Store{
  return {...s,ledger:ledger.some(e=>e.id===entry.id)?ledger.map(e=>e.id===entry.id?entry:e):[entry,...ledger]};
 }
 export function removeBalanceEntry(s:Store,id:string):Store{return {...s,ledger:(s.ledger??[]).filter(e=>e.id!==id)};}
-export const balanceLabel=(amount:number)=>amount>0?'Owes you':amount<0?'You owe':'Settled up';
+export const balanceLabel=(amount:number)=>amount>0?'To receive':amount<0?'To pay':'Completed';
 export const lineLabel=(line:BalanceLine)=>line.kind==='receipt'?'Receipt share':line.manual?.linkedReceiptId?'Receipt payment':kinds[line.kind].label;
 
 /** One source of truth: actual obligations and transactions. Match opposite

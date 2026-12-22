@@ -13,7 +13,7 @@ export function renderBalanceImage(b:FriendBalance):string{
  let y=25;text('Balance statement',pad,y,20,true,muted);y+=32;
  for(const l of heading){text(l,pad,y,34,true,forest);y+=40;}
  text('As of '+today(),pad,y,18,false,muted);y+=34;
- ctx.fillStyle=forest;ctx.fillRect(pad,y,inner,92);text(b.balance>0?'You owe me':b.balance<0?'I owe you':'Settled up',pad+18,y+12,21,true,'#e2ecdc');text(money(Math.abs(b.balance)),pad+18,y+40,39,true,'#ffffff');y+=108;
+ ctx.fillStyle=forest;ctx.fillRect(pad,y,inner,92);text(b.balance>0?'To receive':b.balance<0?'To pay':'Completed',pad+18,y+12,21,true,'#e2ecdc');text(money(Math.abs(b.balance)),pad+18,y+40,39,true,'#ffffff');y+=108;
  text('Receipt shares + other transactions',pad,y,20,true,forest);y+=33;
  for(const r of rows){
   const h=Math.max(63,r.labels.length*26+r.details.length*21+16);ctx.fillStyle='#fffefa';ctx.fillRect(pad,y,inner,h-3);let yy=y+8;
@@ -21,7 +21,7 @@ export function renderBalanceImage(b:FriendBalance):string{
   for(const l of r.details){text(l,pad+10,yy,17,false,muted);yy+=21;}
   text((r.line.amount>0?'+':'−')+money(Math.abs(r.line.amount)),W-pad-10,y+10,23,true,r.line.amount>0?forest:'#975e36','right');y+=h;
  }
- text('Positive: you owe me. Negative: I owe you.',pad,y+12,18,false,muted);
+ text('Positive: to receive. Negative: to pay.',pad,y+12,18,false,muted);
  text('All receipt shares and recorded offsets included.',pad,y+35,18,false,muted);
  return canvas.toDataURL('image/png');
 }

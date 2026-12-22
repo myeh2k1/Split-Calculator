@@ -97,6 +97,7 @@
 .ledger-metrics .panel:nth-child(2) strong{color:#93613d}
 .ledger-friend{width:100%;display:flex;text-align:left;padding:14px 0;gap:11px;border:0;border-bottom:1px solid var(--line);background:transparent;justify-content:flex-start}
 .ledger-friend:last-child{border-bottom:0}
+.balance-group+.balance-group .friend-list-heading{border-top:1px solid var(--line);margin-top:12px;padding-top:14px}
 .ledger-friend-name,.ledger-line-details{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
 .ledger-friend .avatar{background:var(--sage);flex:none}
 .ledger-friend b,.ledger-line b{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -169,3 +170,6 @@
 .photo-preview-pane img{display:block;width:auto;max-width:100%;height:auto;max-height:68dvh;object-fit:contain;margin:auto}
 .photo-preview-pane.zoomed img{width:200%;max-width:none;max-height:none;margin:0}
 .photo-modal .receipt-modal-footer{display:flex;gap:10px;flex-shrink:0}.photo-modal .receipt-modal-footer .btn{flex:1}
+.quick-balance-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+.quick-balance-actions .btn{white-space:normal;line-height:1.2}
+@media(max-width:420px){.quick-balance-actions{grid-template-columns:1fr}}
