@@ -1,8 +1,8 @@
 // Generated for any GitHub Pages repository path.
 const SCOPE = self.registration.scope;
 const PREFIX = 'split-calculator:' + SCOPE + ':';
-const CACHE = PREFIX + '06410b70dbe07f74';
-const FILES = ["./","assets/index-BG6vW9I3.js","assets/index-DCbhycaL.css","icon-192.png","icon-512.png","index.html","manifest.webmanifest"].map(f=>new URL(f,SCOPE).href);
+const CACHE = PREFIX + 'a3e8bef45f54c381';
+const FILES = ["./","assets/index-C0ZQpRJo.css","assets/index-C7fzs-fQ.js","icon-192.png","icon-512.png","index.html","manifest.webmanifest"].map(f=>new URL(f,SCOPE).href);
 const HOME = new URL('index.html',SCOPE).href;
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting()));

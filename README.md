@@ -48,10 +48,16 @@ Official guide: https://docs.github.com/en/pages/getting-started-with-github-pag
 ## iPhone installation
 Open the published HTTPS URL in Safari > Share > Add to Home Screen. Enable Open as Web App if offered. The first complete online load installs the offline cache. No weekly signing or App Store installation is needed. Export backups regularly because browser-managed storage may be cleared.
 
-## Share a receipt
-When the receipt is balanced, tap **Share receipt** and review the actual PNG. Tap **Share image** to send it through the system share sheet on supported devices, or **Download PNG** to save it. Very long receipts paginate into separate images; share all or individual pages. Copy text is also available. History contains a direct share button for each saved receipt.
+## Automatic receipt history
+As soon as you add receipt details, items or participants, the app creates a history entry and autosaves every edit to the same ID. Unbalanced drafts appear in History, and balanced receipts can be shared. New receipt preserves the current entry and starts a fresh one. Tap an existing history entry to resume editing. Deleting the active entry also resets its editor. Older local drafts are migrated to history on load.
 
-Images include the receipt's subtotal, tax/tip adjustments, grand total, payer, payment summary, each person's item breakdown, shared portions, item subtotal, tax/tip/rounding, payment coverage, and final responsibility. All displayed original item shares sum to the original subtotal; adjustment lines include minor cent reconciliation and final payments always sum to the grand total.
+## Read-only history and payment tracking
+Open a history entry to view its totals and individual item breakdowns without changing receipt details. Mark eligible participants paid/unpaid; states autosave and the image labels paid people. Edit receipt returns to the calculator for that receipt. The bill payer and zero balances do not need reimbursement checkboxes. If an edit changes amounts or the payer, affected paid flags reset to avoid incorrect settlement status. Saved friends can be renamed, and existing groups can be renamed and have members changed. Renaming updates the contact and the active editor; previous receipts retain their names as snapshots.
+
+## Share a receipt
+Once the receipt is balanced, tap **Share receipt** to preview one compact portrait PNG. The image is at most 1080 × 1920 pixels and contains restaurant, date, totals, payer, each person's exact final responsibility, item shares, tax/tip/rounding and coverage. It automatically reflows and scales to fit the frame; unusually large receipts may need zooming to read every item.
+
+Tap **Share image** to send the single image through the system share sheet on supported devices. Tap **Copy image** to copy a single PNG directly, or Download to save it. Copy text and manual Save buttons have been removed. History also has a direct share button for balanced receipts.
 
 ## Data & privacy
 GitHub serves the app code only. Personal receipts are stored locally under this project's web address. Each phone, browser or home screen web app may have separate storage. Export and import from Settings to transfer data from a previous app or web version, move phones, or back up. Do not commit backup JSON.
@@ -69,4 +75,4 @@ Commit and push both source and updated docs output. GitHub Pages republishes fr
 The service worker caches a versioned complete build and isolates caches by project scope. For updates, reload or close and reopen after the new version has deployed.
 
 ## Validation
-Eight calculation and image-model tests passed; TypeScript and production build passed. Relative URLs, manifest scope, an offline HTML and script request, and per-repository cache isolation were checked with a mocked GitHub Pages scope. The image renderer was visually checked on the earlier standalone build and long receipt pagination was tested. Actual iPhone installation/sharing and deployment to your GitHub account have not been tested.
+Eighteen calculation, history, settlement, friend editing, image-model and clipboard tests passed; TypeScript and production build passed. Relative URLs, manifest scope, an offline HTML and script request, and per-repository cache isolation were checked with a mocked GitHub Pages scope. The image renderer was visually checked on the earlier standalone build and a long receipt was tested with single-image scaling. Actual iPhone installation/sharing and deployment to your GitHub account have not been tested.

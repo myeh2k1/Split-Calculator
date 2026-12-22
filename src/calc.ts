@@ -1,7 +1,7 @@
 export type Person={id:string;name:string};
 export type Item={id:string;name:string;price:string;owners:string[]};
 export type Group={id:string;name:string;members:string[]};
-export type Receipt={id:string;restaurant:string;date:string;subtotal:string;total:string;people:Person[];items:Item[];paidBy:string;covers:Record<string,string>};
+export type Receipt={id:string;restaurant:string;date:string;subtotal:string;total:string;people:Person[];items:Item[];paidBy:string;covers:Record<string,string>;settled?:string[]};
 export type Store={friends:Person[];groups:Group[];history:Receipt[];draft:Receipt};
 export const id=()=>crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 export const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
