@@ -148,3 +148,24 @@
 .friend-management-actions .icon-btn{width:36px;height:38px;padding:6px}
 .frequency-button{font-size:.74rem;gap:4px;white-space:nowrap;padding:6px 5px}
 @media(max-width:370px){.frequency-button span{display:none}.frequency-button{padding:8px}.friend-management-actions .icon-btn{width:32px}}
+
+/* Local original-receipt photo attachments */
+.attachment-section{border:1px solid var(--line);background:#f6f7f0;border-radius:12px;padding:12px;margin:0 0 16px;display:grid;gap:8px}
+.viewer-summary .attachment-section{margin:14px 0 0}
+.attachment-heading{display:flex;align-items:center;gap:7px;color:var(--forest);font-size:.86rem}
+.attachment-heading small{margin-left:auto}
+.attachment-row{display:flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px}
+.attachment-open{border:0;background:none;display:flex;align-items:center;gap:9px;flex:1;min-width:0;justify-content:flex-start;text-align:left;padding:4px}
+.attachment-icon{background:var(--sage);color:var(--forest);width:32px;height:32px;border-radius:8px;display:grid;place-items:center;flex:none}
+.attachment-open>span:last-child{min-width:0;display:grid;gap:2px;flex:1}
+.attachment-open strong{font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attachment-open small{font-size:.73rem}
+.attachment-actions{display:flex;gap:8px;flex-wrap:wrap}
+.attachment-actions .btn{flex:1;font-size:.84rem;padding:9px 7px}
+.attachment-hint{font-size:.75rem}
+.photo-modal{max-width:min(680px,100%);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;overflow:hidden}
+.photo-modal .receipt-modal-header p{overflow-wrap:anywhere;font-size:.79rem}
+.photo-preview-pane{min-height:0;overflow:auto;background:#f2f3eb;padding:10px;text-align:center;overscroll-behavior:contain}
+.photo-preview-pane img{display:block;width:auto;max-width:100%;height:auto;max-height:68dvh;object-fit:contain;margin:auto}
+.photo-preview-pane.zoomed img{width:200%;max-width:none;max-height:none;margin:0}
+.photo-modal .receipt-modal-footer{display:flex;gap:10px;flex-shrink:0}.photo-modal .receipt-modal-footer .btn{flex:1}

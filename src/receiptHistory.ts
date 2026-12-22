@@ -2,7 +2,7 @@ import {fresh,calculate,type Receipt,type Store} from './calc.ts';
 
 /** An untouched empty editor is not a receipt. */
 export function hasReceiptContent(r:Receipt):boolean {
- return !!(r.restaurant.trim()||r.subtotal.trim()||r.total.trim()||r.items.length||r.people.length||r.paidBy);
+ return !!(r.restaurant.trim()||r.subtotal.trim()||r.total.trim()||r.items.length||r.people.length||r.paidBy||r.attachments?.length);
 }
 /** Capture the latest snapshot once, regardless of balance or completion. */
 export function autosaveDraft(s:Store,draft:Receipt=s.draft):Store {

@@ -3,8 +3,8 @@ import {calculate,cents,money,type Receipt} from './calc';
 import {receiptImageModel} from './receiptImage';
 import type {ReceiptPayment} from './balances';
 
-type Props={receipt:Receipt;onBack:()=>void;onEdit:()=>void;onShare:()=>void;onPayment:(id:string,paid:boolean)=>void;payments:Record<string,ReceiptPayment>;onBalance:(friendId:string)=>void};
-export default function ReceiptViewer({receipt:r,onBack,onEdit,onShare,onPayment,payments,onBalance}:Props){
+type Props={receipt:Receipt;attachments?:React.ReactNode;onBack:()=>void;onEdit:()=>void;onShare:()=>void;onPayment:(id:string,paid:boolean)=>void;payments:Record<string,ReceiptPayment>;onBalance:(friendId:string)=>void};
+export default function ReceiptViewer({receipt:r,onBack,onEdit,onShare,onPayment,payments,onBalance,attachments}:Props){
  const c=calculate(r),payer=r.people.find(p=>p.id===r.paidBy),m=c.balanced?receiptImageModel(r):null;
  const eligible=r.people.filter(p=>p.id!==r.paidBy&&(c.due[p.id]??0)>0);
  const paid=eligible.filter(p=>payments[p.id]?.remaining===0);
@@ -14,6 +14,7 @@ export default function ReceiptViewer({receipt:r,onBack,onEdit,onShare,onPayment
   <section className="panel viewer-summary"><div className="section-title"><div className="section-icon"><ReceiptText size={20}/></div><div><h2>{r.restaurant||'Untitled receipt'}</h2><small>{r.date} · {r.people.length} people</small></div></div>
   <div className="grand"><span>Grand total</span><strong>{money(c.total??0)}</strong><small>Subtotal {money(c.subtotal??0)} · Tax/tip {money((c.total??0)-(c.subtotal??0))}</small>{payer&&<small>Paid by {payer.name}</small>}</div>
   {c.balanced?<div className="viewer-progress"><div><strong>{paid.length} of {eligible.length} payments settled</strong><span>{money(totalPaid)} settled</span></div><div className="progress"><i style={{width:(totalDue?totalPaid/totalDue*100:100)+'%'}}/></div></div>:<div className="status pending"><AlertCircle size={20}/><div><strong>Incomplete receipt</strong><small>Use Edit receipt to finish the split before tracking payments.</small></div></div>}
+  {attachments}
   </section>
   <section className="panel"><div className="section-title"><div className="section-icon"><Wallet size={20}/></div><h2>Payment status</h2></div><p className="muted ledger-note">Payments and purchase credits in Balances automatically reduce your receipt shares. Mark paid records only the remaining amount.</p>
   {!payer&&c.balanced&&<div className="status pending"><AlertCircle size={20}/><div><strong>Choose who paid</strong><small>Edit the receipt and select its payer to track reimbursements.</small></div></div>}{r.people.length===0&&<p className="muted">No participants yet.</p>}

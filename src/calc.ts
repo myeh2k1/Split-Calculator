@@ -1,7 +1,8 @@
 export type Person={id:string;name:string};
 export type Item={id:string;name:string;price:string;owners:string[]};
 export type Group={id:string;name:string;members:string[]};
-export type Receipt={id:string;restaurant:string;date:string;subtotal:string;total:string;people:Person[];items:Item[];paidBy:string;covers:Record<string,string>;settled?:string[]};
+export type ReceiptAttachment={id:string;name:string;mime:string;size:number;addedAt:string};
+export type Receipt={id:string;restaurant:string;date:string;subtotal:string;total:string;people:Person[];items:Item[];paidBy:string;covers:Record<string,string>;settled?:string[];attachments?:ReceiptAttachment[]};
 export type BalanceKind='covered-for-friend'|'covered-for-me'|'payment-received'|'payment-sent';
 export type BalanceEntry={id:string;friendId:string;friendName:string;kind:BalanceKind;amount:number;date:string;description:string;linkedReceiptId?:string};
 export type Store={friends:Person[];groups:Group[];history:Receipt[];draft:Receipt;ledger?:BalanceEntry[];occasionalFriendIds?:string[]};

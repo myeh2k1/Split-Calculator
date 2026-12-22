@@ -20,17 +20,17 @@ function loadOCR(){
  return loader;
 }
 const blank=():ScanResult=>({restaurant:'',date:'',subtotal:'',total:'',items:[],warnings:[]});
-export default function ReceiptScanModal({existing,onClose,onImport}:{existing:number;onClose:()=>void;onImport:(result:ScanResult,replace:boolean)=>void}){
+export default function ReceiptScanModal({existing,onClose,onImport}:{existing:number;onClose:()=>void;onImport:(result:ScanResult,replace:boolean,original?:File)=>Promise<void>}){
  const [raw,setRaw]=useState(''),[result,setResult]=useState(blank),[photo,setPhoto]=useState(''),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[status,setStatus]=useState(''),[error,setError]=useState(''),[review,setReview]=useState(false),[replace,setReplace]=useState(false);
  const [cropMode,setCropMode]=useState(false),[quad,setQuad]=useState<Quad>(fullQuad),[enhanced,setEnhanced]=useState(''),[scanInfo,setScanInfo]=useState(''),[visionReady,setVisionReady]=useState(false);
- const source=useRef<HTMLCanvasElement|null>(null);
+ const source=useRef<HTMLCanvasElement|null>(null),original=useRef<File|null>(null),saving=useRef(false);
  const token=useRef(0),worker=useRef<Worker|null>(null),fileInput=useRef<HTMLInputElement>(null),cameraInput=useRef<HTMLInputElement>(null);
  const stop=()=>{token.current++;const w=worker.current;worker.current=null;if(w)void w.terminate().catch(()=>{});};
  useEffect(()=>{const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old;stop();}},[]);
  useEffect(()=>()=>{if(photo)URL.revokeObjectURL(photo);},[photo]);
  useEffect(()=>()=>{if(enhanced)URL.revokeObjectURL(enhanced);},[enhanced]);
  async function selectPhoto(file?:File){
-  if(!file)return;stop();const run=token.current;setBusy(true);setStatus('Finding receipt edges…');setProgress(0);setError('');setReview(false);setCropMode(false);setEnhanced('');setScanInfo('');setPhoto('');setRaw('');setResult(blank());setVisionReady(false);source.current=null;
+  if(!file)return;stop();const run=token.current;setBusy(true);setStatus('Finding receipt edges…');setProgress(0);setError('');setReview(false);setCropMode(false);setEnhanced('');setScanInfo('');setPhoto('');setRaw('');setResult(blank());setVisionReady(false);source.current=null;original.current=file;
   try{
    const image=await decodeReceipt(file);if(run!==token.current)return;source.current=image;setQuad(fullQuad());const blob=await canvasBlob(image);if(run!==token.current)return;setPhoto(URL.createObjectURL(blob));
    try{const cv=await loadVision();if(run!==token.current)return;setQuad(detectEdges(cv,image)??fullQuad());setVisionReady(true);}catch{if(run!==token.current)return;setScanInfo('Photo enhancement could not load. You can still scan the original image.');}
@@ -79,14 +79,14 @@ export default function ReceiptScanModal({existing,onClose,onImport}:{existing:n
  const change=(p:Partial<ScanResult>)=>setResult(r=>({...r,...p}));
  const sum=result.items.reduce((s,i)=>s+(cents(i.price)??0),0);
  const valid=result.items.length>0&&result.items.every(i=>i.name.trim()&&cents(i.price)!==null)&&(!result.subtotal||cents(result.subtotal)!==null)&&(!result.total||cents(result.total)!==null);
- const close=()=>{stop();onClose();};
+ const close=()=>{if(saving.current)return;stop();onClose();};
  return <div className="receipt-overlay" role="dialog" aria-modal="true" aria-label="Scan receipt" onClick={close}><div className="receipt-modal scan-modal" onClick={e=>e.stopPropagation()}>
- <header className="receipt-modal-header"><div><h2>Scan receipt</h2><p>Import items from a photo</p></div><button className="icon-btn" onClick={close} aria-label="Close scanner"><X size={23}/></button></header>
+ <header className="receipt-modal-header"><div><h2>Scan receipt</h2><p>Import items from a photo</p></div><button className="icon-btn" onClick={close} disabled={saving.current} aria-label="Close scanner"><X size={23}/></button></header>
  <div className="scan-body">
  <div className="scan-upload"><button className="btn primary" disabled={busy} onClick={()=>cameraInput.current?.click()}><Camera size={18}/> Take photo</button><button className="btn secondary" disabled={busy} onClick={()=>fileInput.current?.click()}><ImagePlus size={18}/> Choose photo</button></div>
  <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value='';}}/>
  <input ref={fileInput} hidden type="file" accept="image/*" onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value='';}}/>
- <p className="scan-private"><ShieldCheck size={16}/> Photo processed on this device. It isn't uploaded or saved.</p>
+ <p className="scan-private"><ShieldCheck size={16}/> Photo processed on this device. The original is attached when you import.</p>
  {!busy&&cropMode&&photo&&<section className="crop-section"><h3>Frame the receipt</h3><p className="muted">{visionReady?'Drag each corner to the edges of the paper. Straighten with the rotate button if needed.':'Photo correction is unavailable. You can still rotate and scan.'}</p>
  {visionReady?<ReceiptCrop photo={photo} quad={quad} onChange={setQuad}/>:<img className="crop-fallback" src={photo} alt="Receipt photo"/>}
  <div className="crop-tools"><button className="btn secondary" onClick={()=>void rotate()}><RotateCw size={17}/> Rotate</button>{visionReady&&<button className="btn secondary" onClick={()=>setQuad(fullQuad())}>Full photo</button>}</div>
@@ -110,6 +110,6 @@ export default function ReceiptScanModal({existing,onClose,onImport}:{existing:n
  <details className="scan-text"><summary>Recognized text / manual input</summary><textarea rows={6} value={raw} onChange={e=>setRaw(e.target.value)} placeholder="Paste receipt text here"/><button className="btn secondary block" onClick={()=>setResult(parseReceiptText(raw))}>Parse text again</button></details>
  </>}
  </div>
- <footer className="receipt-modal-footer"><button className="btn secondary" onClick={close}>Cancel</button><button className="btn primary" disabled={busy||!review||!valid} onClick={()=>{if(replace&&existing&&!confirm('Replace existing items and their assignments?'))return;onImport(result,replace);}}>Import {result.items.length||''} {result.items.length===1?'item':'items'}</button></footer>
+ <footer className="receipt-modal-footer"><button className="btn secondary" onClick={close} disabled={saving.current}>Cancel</button><button className="btn primary" disabled={busy||!review||!valid} onClick={async()=>{if(replace&&existing&&!confirm('Replace existing items and their assignments?'))return;if(saving.current)return;saving.current=true;setBusy(true);setStatus('Saving receipt photo and items…');setProgress(0);setError('');try{await onImport(result,replace,original.current??undefined);}catch(e){saving.current=false;setError(e instanceof Error?e.message:'Could not save this receipt.');setBusy(false);}}}>Import {result.items.length||''} {result.items.length===1?'item':'items'}</button></footer>
  </div></div>;
 }
