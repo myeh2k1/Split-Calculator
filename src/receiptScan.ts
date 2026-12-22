@@ -1,4 +1,4 @@
-export type ScanItem={name:string;price:string};
+export type ScanItem={name:string;price:string;review?:boolean};
 export type ScanResult={restaurant:string;date:string;subtotal:string;total:string;items:ScanItem[];warnings:string[]};
 // Only explicit decimal amounts are extracted. OCR is never authoritative.
 const amount=/(?:[-−]\s*|\(\s*)?\$?\s*\d{1,3}(?:,\d{3})+\.\d{2}\)?|(?:[-−]\s*|\(\s*)?\$?\s*\d+\.\d{2}\)?/g;

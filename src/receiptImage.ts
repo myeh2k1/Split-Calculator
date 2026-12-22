@@ -1,10 +1,10 @@
 import {calculate,cents,money,type Receipt} from './calc.ts';
 
-export function receiptImageModel(r:Receipt){
+export function receiptImageModel(r:Receipt,remaining?:Record<string,number>){
  const c=calculate(r);
  if(!c.balanced)throw new Error('Balance your receipt before sharing.');
  const personIds=r.people.map(p=>p.id);
- const rows=r.people.map(p=>({person:p,items:[] as {name:string;share:number;full:number;count:number}[],subtotal:0,adjustment:0,own:c.base[p.id],due:c.due[p.id],settled:!!r.settled?.includes(p.id),coveredBy:'',covers:[] as {name:string;amount:number}[]}));
+ const rows=r.people.map(p=>({person:p,items:[] as {name:string;share:number;full:number;count:number}[],subtotal:0,adjustment:0,own:c.base[p.id],due:c.due[p.id],remaining:remaining?.[p.id]??(r.settled?.includes(p.id)?0:c.due[p.id]),settled:remaining?.[p.id]===0||!!r.settled?.includes(p.id),coveredBy:'',covers:[] as {name:string;amount:number}[]}));
  // Round each item's original cost to integer-cent shares. The tax/tip line
  // includes any tiny difference between these shares and exact final allocation.
  for(const item of r.items){
@@ -56,14 +56,14 @@ function moneyWidth(c:Ctx,values:number[],size:number,weight=700){font(c,size,we
 
 /** Fixed portrait envelope: one image, at most 1080 × 1920 px. The layout
  * widens/reflows dense receipts rather than slicing or discarding content. */
-export function renderReceiptImage(r:Receipt):string {
- const m=receiptImageModel(r),ctx0=document.createElement('canvas').getContext('2d');
+export function renderReceiptImage(r:Receipt,remaining?:Record<string,number>):string {
+ const m=receiptImageModel(r,remaining),ctx0=document.createElement('canvas').getContext('2d');
  if(!ctx0)throw new Error('Image rendering unavailable.');
  const date=m.date?new Date(m.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
  function makeLayout(w:number,columns:number){
   const margin=22,inner=w-margin*2,gap=12,cardWidth=(inner-(columns-1)*gap)/columns;
   const title=wrap(ctx0!,m.restaurant,inner,34,700);
-  const payerLine=m.payer?'Paid by '+m.payer.name+' · Send amounts to '+m.payer.name:'Bill payer not selected · Amounts owed below';
+  const payerLine=m.payer?'Paid by '+m.payer.name+' · Payment status shown below':'Bill payer not selected · Amounts owed below';
   const payer=wrap(ctx0!,payerLine,inner,20,600);
   const headerH=24+title.length*39+28+95+payer.length*25+17;
   const cards:Block[]=m.rows.map(row=>makeCard(row,cardWidth));
@@ -101,7 +101,7 @@ export function renderReceiptImage(r:Receipt):string {
   const pad=14,inside=w-pad*2;
   const amountW=moneyWidth(ctx0!,[row.due,row.own,row.subtotal,row.adjustment,...row.items.map(i=>i.share),...row.covers.map(i=>i.amount)],24);
   const labelWidth=Math.max(80,inside-amountW-16);
-  const ownNote=m.payer?.id===row.person.id?'Receipt payer':row.due===0?'Nothing to send':row.settled?'Paid':m.payer?'Send':'Owes';
+  const ownNote=m.payer?.id===row.person.id?'Receipt payer':row.due===0?'Nothing to send':row.settled?'Paid':row.remaining<row.due?'Remaining '+money(row.remaining):m.payer?'Send':'Owes';
   font(ctx0!,18,500);const noteWidth=ctx0!.measureText(ownNote).width;
   const nameLines=wrap(ctx0!,row.person.name,Math.max(80,inside-Math.max(moneyWidth(ctx0!,[row.due],28),noteWidth)-12),26,700);
   const headHeight=Math.max(nameLines.length*31,33+20);

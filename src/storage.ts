@@ -14,7 +14,7 @@ function merge(current:Store,legacy:Store):Store{
  const draft=active?current.draft:legacy.draft;
  const history=combine(current.history,legacy.history);
  if(active&&legacy.draft.id!==draft.id&&(legacy.draft.restaurant||legacy.draft.items.length||legacy.draft.subtotal||legacy.draft.total||legacy.draft.people.length)&&!history.some(h=>h.id===legacy.draft.id))history.push(legacy.draft);
- return {...current,draft,history,friends:combine(current.friends,legacy.friends),groups:combine(current.groups,legacy.groups)};
+ return {...current,draft,history,friends:combine(current.friends,legacy.friends),groups:combine(current.groups,legacy.groups),ledger:combine(current.ledger??[],legacy.ledger??[]),occasionalFriendIds:[...new Set([...(current.occasionalFriendIds??[]),...(legacy.occasionalFriendIds??[]).filter(id=>!current.friends.some(p=>p.id===id))])]};
 }
 export function readSavedStore(storage:StorageLike,path:string,validate:Validator):Store|null{
  const key=storageKey(path),raw=storage.getItem(key),backup=storage.getItem(key+':recovery');

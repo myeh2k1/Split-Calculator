@@ -33,7 +33,7 @@ assert.equal((await p).toString(),html,'offline HTML not served');
 const script=links.find(ref=>ref.endsWith('.js'));
 handlers.get('fetch')({request:{url:new URL(script,scope).href,method:'GET'},respondWith:v=>p=v});
 assert((await p).length>0);
-for(const name of ['tesseract.min.js','worker.min.js','tesseract-core-lstm.js','tesseract-core-lstm.wasm','eng.traineddata.gz']){
+for(const name of ['tesseract.min.js','worker.min.js','tesseract-core-lstm.js','tesseract-core-lstm.wasm','eng.traineddata.gz','opencv.js']){
  const url=new URL('ocr/'+name,scope).href;
  handlers.get('fetch')({request:{url,method:'GET'},respondWith:v=>p=v});
  assert.deepEqual(await p,readFileSync('docs/ocr/'+name),'Offline OCR asset missing: '+name);

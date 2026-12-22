@@ -1,8 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
-import {Camera,ImagePlus,X,Plus,Trash2,ShieldCheck,CheckCircle2} from 'lucide-react';
+import {Camera,ImagePlus,X,Plus,Trash2,ShieldCheck,CheckCircle2,RotateCw,ScanLine,AlertTriangle} from 'lucide-react';
 import {parseReceiptText,type ScanResult} from './receiptScan';
 import {cents,money} from './calc';
-type Worker={setParameters(p:Record<string,string>):Promise<unknown>;recognize(image:Blob):Promise<{data:{text:string}}>;terminate():Promise<unknown>};
+import {loadVision,decodeReceipt,canvasBlob,detectEdges,cropAndEnhance,rotatePhoto,rotatedQuad,fullQuad,type Quad} from './receiptVision';
+import {candidates,chooseCandidate,type OCRCandidate,type OCRData} from './ocrReview';
+import ReceiptCrop from './ReceiptCrop';
+type Worker={setParameters(p:Record<string,string>):Promise<unknown>;recognize(image:Blob,options?:Record<string,unknown>,output?:Record<string,boolean>):Promise<{data:OCRData}>;terminate():Promise<unknown>};
 type OCR={createWorker(lang:string,oem:number,options:Record<string,unknown>):Promise<Worker>};
 let loader:Promise<OCR>|undefined;
 const asset=(name:string)=>new URL('ocr/'+name,document.baseURI).href;
@@ -16,40 +19,61 @@ function loadOCR(){
  }).catch(e=>{loader=undefined;throw e;});
  return loader;
 }
-async function prepare(file:File):Promise<Blob>{
- const url=URL.createObjectURL(file);
- try{
-  const img=new Image();img.src=url;await img.decode();
-  const scale=Math.min(1,3000/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Photo could not be opened');
-  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-  return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Photo could not be processed')),'image/jpeg',.95));
- }finally{URL.revokeObjectURL(url);}
-}
 const blank=():ScanResult=>({restaurant:'',date:'',subtotal:'',total:'',items:[],warnings:[]});
 export default function ReceiptScanModal({existing,onClose,onImport}:{existing:number;onClose:()=>void;onImport:(result:ScanResult,replace:boolean)=>void}){
  const [raw,setRaw]=useState(''),[result,setResult]=useState(blank),[photo,setPhoto]=useState(''),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[status,setStatus]=useState(''),[error,setError]=useState(''),[review,setReview]=useState(false),[replace,setReplace]=useState(false);
+ const [cropMode,setCropMode]=useState(false),[quad,setQuad]=useState<Quad>(fullQuad),[enhanced,setEnhanced]=useState(''),[scanInfo,setScanInfo]=useState(''),[visionReady,setVisionReady]=useState(false);
+ const source=useRef<HTMLCanvasElement|null>(null);
  const token=useRef(0),worker=useRef<Worker|null>(null),fileInput=useRef<HTMLInputElement>(null),cameraInput=useRef<HTMLInputElement>(null);
  const stop=()=>{token.current++;const w=worker.current;worker.current=null;if(w)void w.terminate().catch(()=>{});};
  useEffect(()=>{const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old;stop();}},[]);
  useEffect(()=>()=>{if(photo)URL.revokeObjectURL(photo);},[photo]);
- async function scan(file?:File){
-  if(!file)return;stop();const run=token.current;setBusy(true);setError('');setProgress(0);setStatus('Preparing photo…');setReview(false);setRaw('');setResult(blank());setPhoto('');
-  let local:Worker|undefined;let timeout:ReturnType<typeof setTimeout>|undefined;
+ useEffect(()=>()=>{if(enhanced)URL.revokeObjectURL(enhanced);},[enhanced]);
+ async function selectPhoto(file?:File){
+  if(!file)return;stop();const run=token.current;setBusy(true);setStatus('Finding receipt edges…');setProgress(0);setError('');setReview(false);setCropMode(false);setEnhanced('');setScanInfo('');setPhoto('');setRaw('');setResult(blank());setVisionReady(false);source.current=null;
   try{
-   const blob=await prepare(file);if(run!==token.current)return;setPhoto(URL.createObjectURL(blob));setStatus('Loading recognition engine…');
+   const image=await decodeReceipt(file);if(run!==token.current)return;source.current=image;setQuad(fullQuad());const blob=await canvasBlob(image);if(run!==token.current)return;setPhoto(URL.createObjectURL(blob));
+   try{const cv=await loadVision();if(run!==token.current)return;setQuad(detectEdges(cv,image)??fullQuad());setVisionReady(true);}catch{if(run!==token.current)return;setScanInfo('Photo enhancement could not load. You can still scan the original image.');}
+   if(run===token.current)setCropMode(true);
+  }catch{if(run===token.current){setError('Could not open this photo. Try a JPEG or screenshot.');setReview(true);}}
+  finally{if(run===token.current)setBusy(false);}
+ }
+ async function rotate(){
+  if(!source.current)return;const run=token.current;const image=rotatePhoto(source.current);source.current=image;setQuad(rotatedQuad(quad));setBusy(true);setStatus('Rotating photo…');try{const blob=await canvasBlob(image);if(run===token.current)setPhoto(URL.createObjectURL(blob));}finally{if(run===token.current)setBusy(false);}
+ }
+ async function scan(){
+  if(!source.current)return;
+  stop();const run=token.current;setBusy(true);setCropMode(false);setError('');setProgress(0);setStatus('Correcting receipt photo…');setReview(false);setRaw('');setResult(blank());setEnhanced('');setScanInfo('');
+  let local:Worker|undefined;let timeout:ReturnType<typeof setTimeout>|undefined;const all:OCRCandidate[]=[];
+  try{
+   let images=[source.current];
+   if(visionReady)try{const cv=await loadVision();if(run!==token.current)return;images=cropAndEnhance(cv,source.current,quad);}catch{setScanInfo('Could not enhance this crop. Scanning the original image.');}
+   const first=await canvasBlob(images[0]);if(run!==token.current)return;setEnhanced(URL.createObjectURL(first));setStatus('Loading recognition engine…');
+   let step=0;const passes=images.length;
    const api=await loadOCR();if(run!==token.current)return;
    const task=api.createWorker('eng',1,{workerPath:asset('worker.min.js'),corePath:asset('tesseract-core-lstm.js'),langPath:asset(''),workerBlobURL:false,gzip:true,cacheMethod:'none',
-    logger:(m:{status?:string;progress?:number})=>{if(run!==token.current)return;setStatus(m.status==='recognizing text'?'Reading receipt…':'Preparing recognition…');setProgress(m.status==='recognizing text'?Math.round((m.progress??0)*100):0);}});
-   const deadline=new Promise<never>((_,reject)=>{timeout=setTimeout(()=>reject(Error('Recognition timed out. Try a smaller, clearer photo.')),120000);});
+    logger:(m:{status?:string;progress?:number})=>{if(run!==token.current)return;setStatus(m.status==='recognizing text'?'Reading receipt · pass '+(step+1)+' of '+passes:'Preparing recognition…');setProgress(m.status==='recognizing text'?Math.round((step+(m.progress??0))/passes*100):0);}});
+   const deadline=new Promise<never>((_,reject)=>{timeout=setTimeout(()=>reject(Error('Recognition timed out. Try a smaller, clearer photo.')),180000);});
    task.then(w=>{if(run!==token.current)void w.terminate().catch(()=>{});}).catch(()=>{});
    local=await Promise.race([task,deadline]);if(run!==token.current){void local.terminate().catch(()=>{});return;}worker.current=local;
-   await local.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
-   const output=await Promise.race([local.recognize(blob),deadline]);
+   const options={text:true,blocks:true};
+   for(step=0;step<images.length;step++){
+    if(run!==token.current)return;
+    setStatus('Reading receipt · pass '+(step+1)+' of '+passes);
+    await Promise.race([local.setParameters({tessedit_pageseg_mode:step===2?'11':'6',preserve_interword_spaces:'1'}),deadline]);
+    const blob=step===0?first:await canvasBlob(images[step]);if(run!==token.current)return;
+    const output=await Promise.race([local.recognize(blob,{},options),deadline]);
+    all.push(...candidates(output.data,images.length===1?'Original':['Lighting corrected','High contrast','Color / sparse text'][step]));
+    // A matched high-confidence candidate after two independent image passes is sufficient.
+    const best=chooseCandidate(all);
+    if(step>=1&&best&&best.result.subtotal&&best.result.total&&best.result.items.length&&best.result.items.reduce((s,i)=>s+(cents(i.price)??0),0)===cents(best.result.subtotal)&&best.confidence>=87&&!best.result.items.some(i=>i.review))break;
+   }
    if(run!==token.current)return;
-   setRaw(output.data.text);setResult(parseReceiptText(output.data.text));setReview(true);
-  }catch(e){if(run===token.current){setError(e instanceof Error?e.message:'Could not read this photo. Try a clear JPEG or screenshot.');setReview(true);}}
+   const best=chooseCandidate(all);
+   if(best){setRaw(best.text);setResult(best.result);setScanInfo('Selected '+best.label.toLowerCase()+' scan after comparing '+Math.min(step+1,images.length)+' image '+(images.length===1?'pass':'passes')+'. Verify all amounts against the photo.');}
+   else{setResult(blank());setScanInfo('No readable text was found. Adjust the crop or add items manually.');}
+   setReview(true);
+  }catch(e){if(run===token.current){const best=chooseCandidate(all);if(best){setRaw(best.text);setResult(best.result);setScanInfo('A later OCR pass did not finish. Review these partial scan results carefully.');}else setError(e instanceof Error?e.message:'Could not read this photo. Try a clear JPEG or screenshot.');setReview(true);}}
   finally{if(timeout)clearTimeout(timeout);if(local){void local.terminate().catch(()=>{});if(worker.current===local)worker.current=null;}if(run===token.current){token.current++;setBusy(false);}}
  }
  const change=(p:Partial<ScanResult>)=>setResult(r=>({...r,...p}));
@@ -60,19 +84,24 @@ export default function ReceiptScanModal({existing,onClose,onImport}:{existing:n
  <header className="receipt-modal-header"><div><h2>Scan receipt</h2><p>Import items from a photo</p></div><button className="icon-btn" onClick={close} aria-label="Close scanner"><X size={23}/></button></header>
  <div className="scan-body">
  <div className="scan-upload"><button className="btn primary" disabled={busy} onClick={()=>cameraInput.current?.click()}><Camera size={18}/> Take photo</button><button className="btn secondary" disabled={busy} onClick={()=>fileInput.current?.click()}><ImagePlus size={18}/> Choose photo</button></div>
- <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={e=>{void scan(e.target.files?.[0]);e.target.value='';}}/>
- <input ref={fileInput} hidden type="file" accept="image/*" onChange={e=>{void scan(e.target.files?.[0]);e.target.value='';}}/>
+ <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value='';}}/>
+ <input ref={fileInput} hidden type="file" accept="image/*" onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value='';}}/>
  <p className="scan-private"><ShieldCheck size={16}/> Photo processed on this device. It isn't uploaded or saved.</p>
- {photo&&<details className="scan-photo"><summary>View original photo</summary><img src={photo} alt="Receipt photo"/></details>}
+ {!busy&&cropMode&&photo&&<section className="crop-section"><h3>Frame the receipt</h3><p className="muted">{visionReady?'Drag each corner to the edges of the paper. Straighten with the rotate button if needed.':'Photo correction is unavailable. You can still rotate and scan.'}</p>
+ {visionReady?<ReceiptCrop photo={photo} quad={quad} onChange={setQuad}/>:<img className="crop-fallback" src={photo} alt="Receipt photo"/>}
+ <div className="crop-tools"><button className="btn secondary" onClick={()=>void rotate()}><RotateCw size={17}/> Rotate</button>{visionReady&&<button className="btn secondary" onClick={()=>setQuad(fullQuad())}>Full photo</button>}</div>
+ <button className="btn primary block" onClick={()=>void scan()}><ScanLine size={18}/> {visionReady?'Enhance & scan':'Scan photo'}</button></section>}
+ {photo&&!cropMode&&<details className="scan-photo"><summary>View original photo</summary><img src={photo} alt="Receipt photo"/></details>}
+ {enhanced&&!cropMode&&<details className="scan-photo"><summary>View corrected photo</summary><img src={enhanced} alt="Corrected receipt photo"/></details>}
  {busy&&<div className="scan-status" role="status"><strong>{status} {progress>0?progress+'%':''}</strong><progress max={100} value={progress||undefined}/><small>Keep this screen open. The first scan may take a moment.</small></div>}
  {error&&<div className="warning" role="alert">{error} You can still enter or paste text below.</div>}
- {!busy&&!review&&<div className="scan-empty"><Camera size={32}/><p>Capture the entire receipt in good lighting, with the text in focus.</p><button className="link" onClick={()=>setReview(true)}>Enter receipt text instead</button></div>}
+ {!busy&&!review&&!cropMode&&<div className="scan-empty"><Camera size={32}/><p>Capture the entire receipt in good lighting, with the text in focus.</p><button className="link" onClick={()=>setReview(true)}>Enter receipt text instead</button></div>}
  {!busy&&review&&<>
- <h3>Review detected details</h3><p className="muted">Correct anything the scanner misread before importing. Blank fields keep your current values.</p>
+ <h3>Review detected details</h3>{scanInfo&&<p className="muted">{scanInfo}</p>}{photo&&<button className="btn secondary block" onClick={()=>{if(confirm("Adjust crop and discard the current scan edits?")){setReview(false);setCropMode(true);}}}><ScanLine size={17}/> Adjust crop & rescan</button>}<p className="muted">Correct anything the scanner misread before importing. Blank fields keep your current values.</p>
  <div className="field-grid"><label>Restaurant<input value={result.restaurant} onChange={e=>change({restaurant:e.target.value})}/></label><label>Date<input type="date" value={result.date} onChange={e=>change({date:e.target.value})}/></label></div>
  <div className="field-grid"><label>Subtotal<div className="currency"><b>$</b><input inputMode="decimal" value={result.subtotal} onChange={e=>change({subtotal:e.target.value})}/></div></label><label>Grand total<div className="currency"><b>$</b><input inputMode="decimal" value={result.total} onChange={e=>change({total:e.target.value})}/></div></label></div>
  <h3>Items <small>({result.items.length})</small></h3>
- {result.items.map((item,i)=><div className="scan-item" key={i}><input aria-label={'Item '+(i+1)+' name'} value={item.name} placeholder="Item name" onChange={e=>change({items:result.items.map((x,j)=>j===i?{...x,name:e.target.value}:x)})}/><div className="currency"><b>$</b><input aria-label={'Item '+(i+1)+' price'} inputMode="decimal" value={item.price} placeholder="0.00" onChange={e=>change({items:result.items.map((x,j)=>j===i?{...x,price:e.target.value}:x)})}/></div><button className="icon-btn" aria-label={'Remove item '+(i+1)} onClick={()=>change({items:result.items.filter((_,j)=>j!==i)})}><Trash2 size={17}/></button></div>)}
+ {result.items.map((item,i)=><div className={'scan-item'+(item.review?' needs-review':'')} key={i}><input aria-label={'Item '+(i+1)+' name'} value={item.name} placeholder="Item name" onChange={e=>change({items:result.items.map((x,j)=>j===i?{...x,name:e.target.value}:x)})}/><div className="currency"><b>$</b><input aria-label={'Item '+(i+1)+' price'} inputMode="decimal" value={item.price} placeholder="0.00" onChange={e=>change({items:result.items.map((x,j)=>j===i?{...x,price:e.target.value,review:false}:x)})}/></div><button className="icon-btn" aria-label={'Remove item '+(i+1)} onClick={()=>change({items:result.items.filter((_,j)=>j!==i)})}><Trash2 size={17}/></button>{item.review&&<span className="scan-review-note"><AlertTriangle size={14}/> Check recognized amount or text</span>}</div>)}
  <button className="btn add-item" onClick={()=>change({items:[...result.items,{name:'',price:''}]})}><Plus size={18}/> Add item</button>
  <div className="scan-sum"><strong>Detected item subtotal</strong><strong>{money(sum)}</strong></div>
  {result.subtotal&&cents(result.subtotal)===sum?<p className="scan-match"><CheckCircle2 size={16}/> Item prices match detected subtotal</p>:result.subtotal&&<p className="warning">Item prices differ from the subtotal. Check the receipt before importing.</p>}
