@@ -80,7 +80,7 @@ export function cropAndEnhance(cv:OpenCV,input:HTMLCanvasElement,q:Quad):HTMLCan
  const pts=q.map(p=>({x:p.x*(input.width-1),y:p.y*(input.height-1)}));
  const len=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
  let w=Math.max(len(pts[0],pts[1]),len(pts[2],pts[3])),h=Math.max(len(pts[0],pts[3]),len(pts[1],pts[2]));
- const scale=Math.min(3600/Math.max(w,h),Math.max(1,900/w));w=Math.max(80,Math.round(w*scale));h=Math.max(80,Math.round(h*scale));
+ const scale=Math.min(3600/Math.max(w,h),Math.max(1,1500/w));w=Math.max(80,Math.round(w*scale));h=Math.max(80,Math.round(h*scale));
  const src=cv.imread(input),warped=new cv.Mat(),gray=new cv.Mat(),background=new cv.Mat(),normalized=new cv.Mat(),binary=new cv.Mat();
  const from=cv.matFromArray(4,1,cv.CV_32FC2,pts.flatMap(p=>[p.x,p.y])),to=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,w-1,0,w-1,h-1,0,h-1]);
  const transform=cv.getPerspectiveTransform(from,to);

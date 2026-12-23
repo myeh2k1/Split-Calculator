@@ -4,16 +4,19 @@ export function receiptImageModel(r:Receipt,remaining?:Record<string,number>){
  const c=calculate(r);
  if(!c.balanced)throw new Error('Balance your receipt before sharing.');
  const personIds=r.people.map(p=>p.id);
- const rows=r.people.map(p=>({person:p,items:[] as {name:string;share:number;full:number;count:number}[],subtotal:0,adjustment:0,own:c.base[p.id],due:c.due[p.id],remaining:remaining?.[p.id]??(r.settled?.includes(p.id)?0:c.due[p.id]),settled:remaining?.[p.id]===0||!!r.settled?.includes(p.id),coveredBy:'',covers:[] as {name:string;amount:number}[]}));
+ const rows=r.people.map(p=>({person:p,items:[] as {name:string;share:number;full:number;count:number;percent?:number}[],subtotal:0,adjustment:0,own:c.base[p.id],due:c.due[p.id],remaining:remaining?.[p.id]??(r.settled?.includes(p.id)?0:c.due[p.id]),settled:remaining?.[p.id]===0||!!r.settled?.includes(p.id),coveredBy:'',covers:[] as {name:string;amount:number}[]}));
  // Round each item's original cost to integer-cent shares. The tax/tip line
  // includes any tiny difference between these shares and exact final allocation.
  for(const item of r.items){
    const owners=personIds.filter(p=>item.owners.includes(p)), amount=cents(item.price)!;
-   const floor=Math.floor(amount/owners.length), extra=amount%owners.length;
+   const custom=!!item.shares&&owners.length>=2&&owners.every(p=>Number.isInteger(item.shares?.[p])&&item.shares![p]>=0)&&owners.reduce((sum,p)=>sum+(item.shares?.[p]??0),0)===10000&&Object.keys(item.shares).length===owners.length;
+   const allocations=custom?owners.map((p,index)=>({p,index,share:Math.floor(amount*item.shares![p]/10000),remainder:(amount*item.shares![p])%10000})):owners.map((p,index)=>({p,index,share:Math.floor(amount/owners.length),remainder:amount%owners.length}));
+   if(custom){let left=amount-allocations.reduce((sum,row)=>sum+row.share,0);const order=[...allocations].sort((a,b)=>b.remainder-a.remainder||a.index-b.index);for(let i=0;i<left;i++)order[i].share++;}
+   else for(let i=0;i<amount%owners.length;i++)allocations[i].share++;
    owners.forEach((p,index)=>{
      const row=rows.find(x=>x.person.id===p)!;
-     const share=floor+(index<extra?1:0);
-     row.items.push({name:item.name,share,full:amount,count:owners.length});row.subtotal+=share;
+     const allocation=allocations[index],share=allocation.share;
+     row.items.push({name:item.name,share,full:amount,count:owners.length,...(custom?{percent:item.shares![p]/100}:{})});row.subtotal+=share;
    });
  }
  for(const row of rows){
@@ -106,7 +109,7 @@ export function renderReceiptImage(r:Receipt,remaining?:Record<string,number>):s
   const nameLines=wrap(ctx0!,row.person.name,Math.max(80,inside-Math.max(moneyWidth(ctx0!,[row.due],28),noteWidth)-12),26,700);
   const headHeight=Math.max(nameLines.length*31,33+20);
   const rows=row.items.map(i=>({
-    label:i.name+(i.count>1?' (1/'+i.count+')':''),
+    label:i.name+(i.percent!==undefined?' ('+String(i.percent)+'%)':i.count>1?' (1/'+i.count+')':''),
     share:i.share,
   }));
   const itemLines=rows.map(v=>({...v,lines:wrap(ctx0!,v.label,labelWidth,22,500)}));

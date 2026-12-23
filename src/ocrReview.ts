@@ -23,24 +23,39 @@ export function candidateScore(r:ScanResult,confidence:number){
  const diff=r.subtotal?Math.abs(sum-cents(r.subtotal)):Infinity;
  return confidence*.3+Math.min(24,r.items.length*2)+(r.subtotal?14:0)+(r.total?14:0)+(foundTotal&&diff===0&&r.items.length?50:0)-(Number.isFinite(diff)&&diff>0?Math.min(25,Math.log10(diff+1)*7):0)-(r.items.length?0:35);
 }
-export function candidates(data:OCRData,label:string):OCRCandidate[]{
+export function candidates(data:OCRData,label:string,imageWidth=0,imageHeight=0):OCRCandidate[]{
  const layout=layoutWords(data);
  return [...new Set([layout.text,data.text])].filter(t=>t.trim()).map(text=>{
   const result=parseReceiptText(text),confidence=Number.isFinite(data.confidence)?data.confidence:0;
   result.items.forEach(item=>{
-   const row=layout.lines.find(l=>l.text.toLowerCase().includes(item.name.toLowerCase())&&l.text.replace(/[$,]/g,'').includes(item.price));
+   const rows=layout.lines.filter(l=>l.text.replace(/[$,]/g,'').includes(item.price));
+   const row=rows.find(l=>l.text.toLowerCase().includes(item.name.toLowerCase()))??rows[0];
    const price=row?.words.filter(w=>w.text.replace(/[$,]/g,'').includes(item.price)).at(-1);
-   if(price&&price.confidence<80)item.review=true;
-   else if(row&&row.words.some(w=>w.confidence<60))item.review=true;
+   const nameWords=row?.words.filter(w=>!price||w.bbox.x1<=price.bbox.x0);
+   if(row&&imageWidth>0&&imageHeight>0){
+    const rowIndex=layout.lines.indexOf(row),boxLines=[row];
+    if(rowIndex>0&&!/^\d+\s/.test(row.text.trim())&&!/\d+\.\d{2}/.test(layout.lines[rowIndex-1].text))boxLines.unshift(layout.lines[rowIndex-1]);
+    const boxWords=boxLines.flatMap(l=>l.words);
+    if(boxWords.length){const x0=Math.min(...boxWords.map(w=>w.bbox.x0)),y0=Math.min(...boxWords.map(w=>w.bbox.y0)),x1=Math.max(...boxWords.map(w=>w.bbox.x1)),y1=Math.max(...boxWords.map(w=>w.bbox.y1));item.scanBox={x:x0/imageWidth,y:y0/imageHeight,width:(x1-x0)/imageWidth,height:(y1-y0)/imageHeight};}
+   }
+   item.reviewName=!row||!row.text.toLowerCase().includes(item.name.toLowerCase())||!nameWords?.length||nameWords.some(w=>w.confidence<68)||confidence<55;
+   item.reviewPrice=!price||price.confidence<82||confidence<55;
+   item.review=item.reviewName||item.reviewPrice;
   });
   return {text,result,score:candidateScore(result,confidence),confidence,label};
  });
 }
 export function chooseCandidate(all:OCRCandidate[]):OCRCandidate|null{
  const best=[...all].sort((a,b)=>b.score-a.score)[0];if(!best)return null;
- // Mark differing amounts only for matching descriptions, not guessed prices.
+ // Mark candidate disagreements so the review form points at uncertain fields.
  const close=all.filter(c=>c!==best&&c.score>=best.score-28);
  const other=close.flatMap(c=>c.result.items);
- const result={...best.result,items:best.result.items.map(i=>({...i,review:i.review||other.some(j=>j.name.toLowerCase()===i.name.toLowerCase()&&cents(j.price)!==cents(i.price))}))};
+ const result={...best.result,items:best.result.items.map(i=>{
+  const sameName=other.filter(j=>j.name.toLowerCase()===i.name.toLowerCase());
+  const samePrice=other.filter(j=>cents(j.price)===cents(i.price));
+  const reviewPrice=!!i.reviewPrice||sameName.some(j=>cents(j.price)!==cents(i.price));
+  const reviewName=!!i.reviewName||samePrice.some(j=>j.name.toLowerCase()!==i.name.toLowerCase());
+  return {...i,reviewName,reviewPrice,review:reviewName||reviewPrice};
+ })};
  return {...best,result};
 }
